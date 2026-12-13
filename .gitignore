@@ -1,0 +1,6 @@
+raw_dataset/
+yolo_dataset/
+yolo_dataset.zip
+yolov8n.pt
+yolov8s.pt
+__pycache__/

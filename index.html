@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Fruit Object Detector</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+    body { background: #0f172a; color: #f8fafc; min-height: 100vh; padding: 30px 16px; }
+    .container { max-width: 960px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 28px; }
+    header h1 { font-size: 2rem; color: #34d399; margin-bottom: 6px; }
+    header p { color: #94a3b8; font-size: 0.95rem; }
+    .grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; }
+    @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 20px; }
+    .drop-zone { border: 2px dashed #475569; border-radius: 12px; padding: 24px; text-align: center; cursor: pointer; transition: 0.2s; }
+    .drop-zone:hover { border-color: #34d399; background: rgba(52, 211, 153, 0.05); }
+    #previewImg { max-width: 100%; max-height: 360px; border-radius: 10px; display: none; margin: 0 auto; }
+    .btn-row { display: flex; gap: 12px; margin-top: 16px; }
+    button { flex: 1; padding: 12px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.95rem; }
+    .btn-upload { background: #334155; color: #f8fafc; }
+    .btn-detect { background: #10b981; color: #064e3b; }
+    .btn-detect:disabled { opacity: 0.5; cursor: not-allowed; }
+    .det-item { background: #0f172a; border-left: 4px solid #10b981; padding: 14px; border-radius: 8px; margin-bottom: 12px; }
+    .det-title { font-size: 1.15rem; font-weight: 700; color: #34d399; }
+    .det-meta { font-size: 0.9rem; color: #cbd5e1; margin-top: 6px; line-height: 1.5; }
+    .empty-msg { color: #94a3b8; font-size: 0.95rem; padding: 20px 0; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>AI Fruit Object Detector</h1>
+      <p>Custom YOLOv8s Model — Red Apple • Yellow Banana • Ripe Mango • Fresh Orange • Whole Watermelon</p>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+          <p id="placeholderText">Click or drag & drop a fruit image here</p>
+          <img id="previewImg" alt="Preview" />
+        </div>
+        <input type="file" id="fileInput" accept="image/*" hidden />
+        <div class="btn-row">
+          <button class="btn-upload" onclick="document.getElementById('fileInput').click()">1. Choose Fruit Image</button>
+          <button class="btn-detect" id="detectBtn" disabled onclick="detectFruit()">2. Detect Fruit</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-bottom: 14px; color: #e2e8f0;">Fruit Identification</h3>
+        <div id="resultsContainer">
+          <div class="empty-msg">Upload a fruit photo and click <b>2. Detect Fruit</b>.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let selectedFile = null;
+    const fileInput = document.getElementById("fileInput");
+    const previewImg = document.getElementById("previewImg");
+    const placeholderText = document.getElementById("placeholderText");
+    const detectBtn = document.getElementById("detectBtn");
+    const resultsContainer = document.getElementById("resultsContainer");
+
+    fileInput.addEventListener("change", (e) => {
+      if (e.target.files.length > 0) handleFile(e.target.files[0]);
+    });
+
+    function handleFile(file) {
+      selectedFile = file;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        previewImg.src = e.target.result;
+        previewImg.style.display = "block";
+        placeholderText.style.display = "none";
+        detectBtn.disabled = false;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function detectFruit() {
+      if (!selectedFile) return;
+      detectBtn.disabled = true;
+      detectBtn.textContent = "Detecting...";
+
+      const formData = new FormData();
+      formData.append("file", selectedFile);
+
+      try {
+        const res = await fetch("/predict", { method: "POST", body: formData });
+        const data = await res.json();
+        previewImg.src = data.image;
+
+        if (!data.detections || data.detections.length === 0) {
+          resultsContainer.innerHTML = `<div class="empty-msg">No trained fruit detected. Try a clearer fruit photo.</div>`;
+        } else {
+          resultsContainer.innerHTML = data.detections.map(d => `
+            <div class="det-item">
+              <div class="det-title">${d.full_label} (${d.confidence}%)</div>
+              <div class="det-meta">
+                <b>Fruit Name:</b> ${d.fruit_name}<br/>
+                <b>Type / State:</b> ${d.variety}
+              </div>
+            </div>
+          `).join("");
+        }
+      } catch (err) {
+        resultsContainer.innerHTML = `<div class="empty-msg">Error running detection. Check terminal logs.</div>`;
+      } finally {
+        detectBtn.disabled = false;
+        detectBtn.textContent = "2. Detect Fruit";
+      }
+    }
+  </script>
+</body>
+</html>
